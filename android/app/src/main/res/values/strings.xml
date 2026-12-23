@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PhoneRemote</string>
+    <string name="not_connected">Chưa kết nối</string>
+    <string name="connecting">Đang kết nối…</string>
+    <string name="btn_qr">Quét QR</string>
+    <string name="btn_media">Media</string>
+    <string name="btn_keyboard">Phím</string>
+    <string name="trackpad_hint">1 ngón: Di chuột / Chạm để click trái / Chạm đúp giữ để kéo\n2 ngón: Chạm click phải / Vuốt để cuộn\n3 ngón: Vuốt ngang để Alt+Tab</string>
+    <string name="mouse_left">Trái</string>
+    <string name="mouse_middle">Giữa</string>
+    <string name="mouse_right">Phải</string>
+</resources>

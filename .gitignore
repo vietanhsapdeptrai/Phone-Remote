@@ -1,0 +1,22 @@
+# Build & release artifacts
+dist/
+**/bin/
+**/obj/
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# IDE & OS
+.vs/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
