@@ -35,6 +35,7 @@ Assert(okAuth.ok, "Auth lại bằng deviceToken đã cấp phải thành công"
 // 2. Kiểm thử ánh xạ phím ảo Win32
 Assert(InputSimulator.TryMapVirtualKey("ENTER", out ushort vkEnter, out _) && vkEnter == 0x0D, "Map ENTER");
 Assert(InputSimulator.TryMapVirtualKey("LEFT", out ushort vkLeft, out bool extLeft) && vkLeft == 0x25 && extLeft, "Map LEFT extended");
+Assert(InputSimulator.TryMapVirtualKey("WIN", out ushort vkWin, out bool extWin) && vkWin == 0x5B && extWin, "Map WIN extended");
 Assert(InputSimulator.TryMapVirtualKey("F12", out ushort vkF12, out _) && vkF12 == 0x7B, "Map F12");
 
 // 3. Kiểm thử LanWebSocketServer thực tế (Pair -> Ping -> Pong -> Revoke ngắt phiên)

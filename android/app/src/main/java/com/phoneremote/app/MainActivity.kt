@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
             override fun onAltTabNext() = conn.send(ProtocolJson.system("alttab_next"))
             override fun onAltTabPrev() = conn.send(ProtocolJson.system("alttab_prev"))
             override fun onAltTabEnd() = conn.send(ProtocolJson.system("alttab_end"))
+            override fun onWinTab() = conn.send(ProtocolJson.system("wintab"))
         }
     }
 
@@ -202,6 +203,7 @@ class MainActivity : AppCompatActivity() {
 
         val row = findViewById<LinearLayout>(R.id.rowFunctionKeys)
         val keys = listOf(
+            "Win+Tab" to "WINTAB",
             "Ctrl" to "CTRL",
             "Alt" to "ALT",
             "Shift" to "SHIFT",
@@ -248,7 +250,10 @@ class MainActivity : AppCompatActivity() {
                     marginEnd = (6 * density).toInt()
                 }
                 setOnClickListener {
-                    if (keyCode in modifiers) {
+                    if (keyCode == "WINTAB") {
+                        conn.send(ProtocolJson.system("wintab"))
+                        releaseAllModifiers()
+                    } else if (keyCode in modifiers) {
                         toggleModifier(keyCode, this)
                     } else {
                         conn.send(ProtocolJson.key(keyCode, "tap"))
@@ -310,6 +315,10 @@ class MainActivity : AppCompatActivity() {
         view.findViewById<View>(R.id.btnMediaPlay).setOnClickListener { conn.send(ProtocolJson.system("media_play")) }
         view.findViewById<View>(R.id.btnMediaNext).setOnClickListener { conn.send(ProtocolJson.system("media_next")) }
         view.findViewById<View>(R.id.btnAltTab).setOnClickListener { conn.send(ProtocolJson.system("alttab_tap")) }
+        view.findViewById<View>(R.id.btnWinTab).setOnClickListener {
+            conn.send(ProtocolJson.system("wintab"))
+            sheet.dismiss()
+        }
         view.findViewById<View>(R.id.btnLockPc).setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Khóa máy tính?")

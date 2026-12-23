@@ -152,15 +152,29 @@
             android:id="@+id/btnAltTab"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:background="@drawable/bg_button_dark"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="Chuyển cửa sổ (Alt+Tab)"
+            android:text="Alt+Tab"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnWinTab"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginHorizontal="8dp"
+            android:layout_weight="1.15"
+            android:background="@drawable/bg_button_dark"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="Chọn tab (Win+Tab)"
+            android:textColor="@color/accent_blue"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -172,7 +186,7 @@
             android:clickable="true"
             android:focusable="true"
             android:gravity="center"
-            android:text="🔒 Khóa máy tính"
+            android:text="🔒 Khóa máy"
             android:textColor="@color/danger_red"
             android:textSize="13sp"
             android:textStyle="bold" />

@@ -1,0 +1,111 @@
+name: Build & Release PhoneRemote
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - 'README.md'
+      - 'PROTOCOL.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run desktop tests
+        run: dotnet run --project desktop-tests/PhoneRemote.Tests.csproj
+
+      - name: Publish PhoneRemote.exe (single-file)
+        run: |
+          dotnet publish desktop/PhoneRemote.Desktop.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o out/windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: out/windows/PhoneRemote.exe
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run Android tests & build APK
+        working-directory: android
+        run: gradle testDebugUnitTest assembleDebug
+
+      - name: Stage PhoneRemote.apk
+        run: |
+          mkdir -p out/android
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/android/PhoneRemote.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: out/android/PhoneRemote.apk
+
+  release:
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-exe
+          path: release-assets
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: release-assets
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "title=PhoneRemote ${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "title=PhoneRemote (Latest Build)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.title }}
+          make_latest: true
+          body: |
+            Bản dựng tự động mới nhất từ commit `${{ github.sha }}`.
+
+            ### Tải về
+            - **Windows:** `PhoneRemote.exe` (yêu cầu [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0); nếu dùng Internet Tunnel đặt kèm `cloudflared.exe` từ [Cloudflare Releases](https://github.com/cloudflare/cloudflared/releases/latest) vào cùng thư mục).
+            - **Android:** `PhoneRemote.apk`
+          files: |
+            release-assets/PhoneRemote.exe
+            release-assets/PhoneRemote.apk

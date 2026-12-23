@@ -37,5 +37,5 @@ Dùng chung cho cả 3 kênh:
 - Gõ Unicode tiếng Việt: `{"t":"txt","s":"tiếng Việt"}`
 - Xóa ký tự (Backspace): `{"t":"bs","n":1}`
 - Phím chức năng: `{"t":"key","k":"ENTER|ESC|TAB|LEFT|RIGHT|UP|DOWN|F1..F12|CTRL|ALT|SHIFT|WIN|BACKSPACE|DELETE|HOME|END|PGUP|PGDN|SPACE","a":"tap|down|up"}`
-- Media & Hệ thống: `{"t":"sys","cmd":"vol_up|vol_down|vol_mute|media_play|media_next|media_prev|lock|alttab_start|alttab_next|alttab_prev|alttab_end|alttab_tap"}`
+- Media & Hệ thống: `{"t":"sys","cmd":"vol_up|vol_down|vol_mute|media_play|media_next|media_prev|lock|alttab_start|alttab_next|alttab_prev|alttab_end|alttab_tap|wintab"}`
 - Giữ kết nối: `{"t":"ping"}` -> `{"t":"pong"}`

@@ -124,14 +124,13 @@ public partial class MainWindow : Window
 
     private static Icon CreateAppIcon()
     {
-        using var bmp = new Bitmap(32, 32);
-        using var g = Graphics.FromImage(bmp);
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        using var bg = new SolidBrush(System.Drawing.Color.FromArgb(15, 23, 42));
-        using var accent = new SolidBrush(System.Drawing.Color.FromArgb(56, 189, 248));
-        g.FillEllipse(bg, 1, 1, 30, 30);
-        g.FillEllipse(accent, 9, 9, 14, 14);
-        return System.Drawing.Icon.FromHandle(bmp.GetHicon());
+        var streamInfo = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+        if (streamInfo != null)
+        {
+            using var stream = streamInfo.Stream;
+            return new Icon(stream, new System.Drawing.Size(32, 32));
+        }
+        return (Icon)SystemIcons.Application.Clone();
     }
 
     private void RestoreFromTray()

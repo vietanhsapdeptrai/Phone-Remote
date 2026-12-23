@@ -23,6 +23,7 @@ class TrackpadView @JvmOverloads constructor(
         fun onAltTabNext()
         fun onAltTabPrev()
         fun onAltTabEnd()
+        fun onWinTab()
     }
 
     var listener: Listener? = null
@@ -31,6 +32,7 @@ class TrackpadView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val tapSlopPx = 10f * density
     private val altTabStepPx = 56f * density
+    private val winTabThresholdPx = 56f * density
 
     private var maxPointers = 0
     private var downTime = 0L
@@ -40,11 +42,14 @@ class TrackpadView @JvmOverloads constructor(
     private var lastTwoX = 0f
     private var lastTwoY = 0f
     private var lastThreeX = 0f
+    private var lastThreeY = 0f
     private var threeAccumX = 0f
+    private var threeAccumY = 0f
 
     private var lastTapUpTime = 0L
     private var isDragging = false
     private var isAltTabbing = false
+    private var winTabTriggered = false
     private var scrollRemX = 0f
     private var scrollRemY = 0f
 
@@ -60,6 +65,8 @@ class TrackpadView @JvmOverloads constructor(
                 scrollRemX = 0f
                 scrollRemY = 0f
                 threeAccumX = 0f
+                threeAccumY = 0f
+                winTabTriggered = false
 
                 if (event.eventTime - lastTapUpTime < 260L) {
                     isDragging = true
@@ -79,7 +86,10 @@ class TrackpadView @JvmOverloads constructor(
                     lastTwoY = avgY(event, 2)
                 } else if (count >= 3) {
                     lastThreeX = avgX(event, 3)
+                    lastThreeY = avgY(event, 3)
                     threeAccumX = 0f
+                    threeAccumY = 0f
+                    winTabTriggered = false
                 }
                 return true
             }
@@ -88,12 +98,25 @@ class TrackpadView @JvmOverloads constructor(
                 when {
                     count >= 3 -> {
                         val cx = avgX(event, 3)
+                        val cy = avgY(event, 3)
                         val dx = cx - lastThreeX
+                        val dy = cy - lastThreeY
                         lastThreeX = cx
+                        lastThreeY = cy
                         threeAccumX += dx
-                        totalMove += abs(dx)
+                        threeAccumY += dy
+                        totalMove += hypot(dx, dy)
 
-                        if (!isAltTabbing && abs(threeAccumX) > altTabStepPx * 0.6f) {
+                        if (!isAltTabbing && !winTabTriggered &&
+                            threeAccumY <= -winTabThresholdPx &&
+                            abs(threeAccumY) > abs(threeAccumX) * 1.25f
+                        ) {
+                            winTabTriggered = true
+                            listener?.onWinTab()
+                        } else if (!winTabTriggered && !isAltTabbing &&
+                            abs(threeAccumX) > altTabStepPx * 0.6f &&
+                            abs(threeAccumX) > abs(threeAccumY)
+                        ) {
                             isAltTabbing = true
                             listener?.onAltTabStart()
                             if (threeAccumX < 0) listener?.onAltTabPrev()

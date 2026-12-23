@@ -6,7 +6,7 @@
     <string name="btn_qr">Quét QR</string>
     <string name="btn_media">Media</string>
     <string name="btn_keyboard">Phím</string>
-    <string name="trackpad_hint">1 ngón: Di chuột / Chạm để click trái / Chạm đúp giữ để kéo\n2 ngón: Chạm click phải / Vuốt để cuộn\n3 ngón: Vuốt ngang để Alt+Tab</string>
+    <string name="trackpad_hint">1 ngón: Di chuột / Chạm để click trái / Chạm đúp giữ để kéo\n2 ngón: Chạm click phải / Vuốt để cuộn\n3 ngón: Vuốt ngang Alt+Tab / Vuốt lên Win+Tab</string>
     <string name="mouse_left">Trái</string>
     <string name="mouse_middle">Giữa</string>
     <string name="mouse_right">Phải</string>

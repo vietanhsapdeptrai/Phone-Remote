@@ -271,6 +271,13 @@ public sealed class InputSimulator
                         CreateKeyInput(0x09, true, false),
                         CreateKeyInput(0x12, true, false));
                     break;
+                case "wintab":
+                    SendInputs(
+                        CreateKeyInput(0x5B, false, true),
+                        CreateKeyInput(0x09, false, false),
+                        CreateKeyInput(0x09, true, false),
+                        CreateKeyInput(0x5B, true, true));
+                    break;
                 case "alttab_start":
                     if (!_altTabActive)
                     {
