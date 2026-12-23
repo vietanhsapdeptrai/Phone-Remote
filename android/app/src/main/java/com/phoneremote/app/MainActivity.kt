@@ -24,6 +24,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -96,16 +97,32 @@ class MainActivity : AppCompatActivity() {
         setupKeyboardToolbar()
         observeConnectionState()
         requestBluetoothPermissionIfNeeded()
+
+        // Bấm Back đưa app xuống nền thay vì hủy Activity và ngắt socket ngay
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (keyboardVisible) {
+                    toggleKeyboard()
+                } else {
+                    moveTaskToBack(true)
+                }
+            }
+        })
     }
 
     override fun onResume() {
         super.onResume()
-        conn.startIfHasProfile()
+        conn.onAppForegrounded()
     }
 
     override fun onPause() {
         super.onPause()
         releaseAllModifiers()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        conn.onAppBackgrounded()
     }
 
     override fun onDestroy() {

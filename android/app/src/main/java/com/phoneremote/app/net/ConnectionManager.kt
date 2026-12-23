@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -39,7 +40,12 @@ class ConnectionManager(
 
     @Volatile
     private var transport: RemoteTransport? = null
+    @Volatile
+    private var inForeground = true
+    @Volatile
+    private var pendingPong: CompletableDeferred<Unit>? = null
     private var connectJob: Job? = null
+    private var probeJob: Job? = null
     private var currentProfile: HostProfile? = store.loadHostProfile()
     private var mode: ConnectionMode = store.loadConnectionMode()
     private var stopped = false
@@ -78,13 +84,36 @@ class ConnectionManager(
         reconnectNow()
     }
 
-    fun startIfHasProfile() {
+    fun onAppForegrounded() {
+        inForeground = true
         stopped = false
+        if (currentProfile == null) return
+
+        val active = transport
+        if (active != null) {
+            verifyAliveOrReconnect(active)
+            return
+        }
+
         // Tránh hủy phiên đang kết nối (đặc biệt khi onResume chạy ngay sau khi quét QR)
-        if (currentProfile != null && transport == null && connectJob?.isActive != true) {
+        if (connectJob?.isActive != true) {
             reconnectNow()
         }
     }
+
+    fun onAppBackgrounded() {
+        inForeground = false
+        cancelProbe()
+        // Không đóng socket đang sống để chuyển app ngắn vẫn mượt; chỉ dừng vòng retry nền để đỡ hao pin
+        if (transport == null) {
+            connectJob?.cancel()
+            if (_state.value is ConnectionState.Connecting) {
+                _state.value = ConnectionState.Disconnected
+            }
+        }
+    }
+
+    fun startIfHasProfile() = onAppForegrounded()
 
     fun reconnectNow() {
         val profile = currentProfile ?: run {
@@ -111,7 +140,7 @@ class ConnectionManager(
         scope.launch {
             if (!t.send(json)) {
                 log("Gửi gói tin thất bại trên kênh ${t.channel.label}, thử kết nối lại.")
-                handleUnexpectedDisconnect()
+                handleUnexpectedDisconnect(t)
             }
         }
     }
@@ -241,6 +270,7 @@ class ConnectionManager(
     ): AttemptResult {
         val authResponse = CompletableDeferred<String>()
         var authCompleted = false
+        var created: RemoteTransport? = null
 
         val ws = try {
             WebSocketTransport.connect(
@@ -251,6 +281,8 @@ class ConnectionManager(
                     if (!authCompleted) {
                         authCompleted = true
                         authResponse.complete(msg)
+                    } else if (isPongPayload(msg)) {
+                        pendingPong?.complete(Unit)
                     }
                 },
                 onClosed = { reason ->
@@ -258,7 +290,7 @@ class ConnectionManager(
                         authResponse.completeExceptionally(IllegalStateException(reason ?: "Đóng kết nối"))
                     } else {
                         log("[${channel.label}] Mất kết nối: ${reason ?: "closed"}")
-                        handleUnexpectedDisconnect()
+                        handleUnexpectedDisconnect(created)
                     }
                 }
             )
@@ -268,6 +300,7 @@ class ConnectionManager(
             return AttemptResult.Failed(e.message ?: e.javaClass.simpleName)
         }
 
+        created = ws
         return completeHandshake(ws, profile, authResponse)
     }
 
@@ -278,6 +311,7 @@ class ConnectionManager(
     ): AttemptResult {
         val authResponse = CompletableDeferred<String>()
         var authCompleted = false
+        var created: RemoteTransport? = null
 
         val bt = try {
             BluetoothTransport.connect(
@@ -290,6 +324,8 @@ class ConnectionManager(
                     if (!authCompleted) {
                         authCompleted = true
                         authResponse.complete(msg)
+                    } else if (isPongPayload(msg)) {
+                        pendingPong?.complete(Unit)
                     }
                 },
                 onClosed = { reason ->
@@ -297,7 +333,7 @@ class ConnectionManager(
                         authResponse.completeExceptionally(IllegalStateException(reason ?: "Đóng Bluetooth"))
                     } else {
                         log("[Bluetooth] Mất kết nối: ${reason ?: "closed"}")
-                        handleUnexpectedDisconnect()
+                        handleUnexpectedDisconnect(created)
                     }
                 }
             )
@@ -307,6 +343,7 @@ class ConnectionManager(
             return AttemptResult.Failed("${e.javaClass.simpleName}: ${e.message ?: "Lỗi Bluetooth"}")
         }
 
+        created = bt
         return completeHandshake(bt, profile, authResponse)
     }
 
@@ -372,18 +409,58 @@ class ConnectionManager(
         }
     }
 
-    private fun handleUnexpectedDisconnect() {
+    private fun verifyAliveOrReconnect(active: RemoteTransport) {
+        cancelProbe()
+        val pong = CompletableDeferred<Unit>()
+        pendingPong = pong
+        val timeoutMs = if (active.channel == ActiveChannel.INTERNET) 2500L else 1200L
+
+        probeJob = scope.launch {
+            val alive = probeTransportAlive(active, pong, timeoutMs)
+            if (pendingPong === pong) pendingPong = null
+            if (!alive && transport === active && inForeground && !stopped) {
+                log("[${active.channel.label}] Kết nối không phản hồi sau khi quay lại app, đang nối lại ngay…")
+                reconnectNow()
+            }
+        }
+    }
+
+    private fun cancelProbe() {
+        probeJob?.cancel()
+        probeJob = null
+        pendingPong?.cancel()
+        pendingPong = null
+    }
+
+    private fun handleUnexpectedDisconnect(closed: RemoteTransport?) {
         if (stopped) return
-        val active = transport
-        if (active != null) {
-            closeTransportOnly()
+        val active = transport ?: return
+        if (closed != null && active !== closed) return
+        closeTransportOnly()
+        if (inForeground) {
             reconnectNow()
+        } else {
+            _state.value = ConnectionState.Disconnected
         }
     }
 
     private fun closeTransportOnly() {
+        cancelProbe()
         val old = transport
         transport = null
         old?.close()
     }
+}
+
+private val PONG_REGEX = Regex(""""t"\s*:\s*"pong"""")
+
+internal fun isPongPayload(msg: String): Boolean = PONG_REGEX.containsMatchIn(msg)
+
+internal suspend fun probeTransportAlive(
+    transport: RemoteTransport,
+    pongSignal: CompletableDeferred<Unit>,
+    timeoutMs: Long
+): Boolean {
+    if (!transport.send(ProtocolJson.ping())) return false
+    return withTimeoutOrNull(timeoutMs) { pongSignal.await() } != null
 }
